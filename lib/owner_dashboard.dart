@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'model/owner_dashboard_data.dart';
+import 'model/visitor.dart';
 import 'profile.dart';
 import 'model/user.dart';
 import 'common/api_constant.dart';
@@ -175,12 +176,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 ),
               ),
               actions: [
-                IconButton(
-                  tooltip: 'Filter date / period',
-                  icon: const Icon(Icons.date_range_outlined,
-                      color: Color(0xff1769aa)),
-                  onPressed: _showFilterBottomSheet,
-                ),
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
                   child: InkWell(
@@ -277,7 +272,6 @@ class _FilterBar extends StatelessWidget {
           _buildChip(
             label: isCustom ? currentFilter.label : 'Past / Custom ▾',
             selected: isCustom,
-            icon: Icons.calendar_month_outlined,
             onTap: onMoreTap,
           ),
         ],
@@ -886,6 +880,8 @@ class _DashboardTab extends StatelessWidget {
     required this.onDetails,
   });
 
+  static const bool _showInventoryHealth = false;
+
   @override
   Widget build(BuildContext context) {
     return _PageScroll(
@@ -900,6 +896,11 @@ class _DashboardTab extends StatelessWidget {
           selectedLocation: selectedLocation,
           onChanged: onLocationChanged,
         ),
+        const _SectionTitle('Business metrics'),
+        _KpiGrid(kpis: data.kpis),
+        const _SectionTitle('Sales by branch', 'Branch comparison'),
+        _VerticalBarChart(
+            items: data.branchSales, color: const Color(0xff2f73d9)),
         const _SectionTitle('Operations', 'Static preview'),
         Row(
           children: [
@@ -919,18 +920,23 @@ class _DashboardTab extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
                 child: _MiniMetric(
-                    icon: Icons.inventory_2_outlined,
-                    label: 'Low stock',
-                    value: '${data.lowStock}',
-                    onTap: () => onDetails('low_stock'))),
+                    icon: Icons.assignment_ind_outlined,
+                    label: 'Leads',
+                    value: '${data.enquiries}',
+                    onTap: () => onDetails('leads'))),
           ],
         ),
         const _SectionTitle('Sales mix', 'By category'),
         _SalesMixCard(
-            items: data.categorySales, onTap: () => onDetails('sales_mix')),
-        _SectionTitle('Inventory health', '${data.totalSkus} total SKUs'),
-        _InventoryCard(data: data, onTap: () => onDetails('inventory')),
-        const _InventoryHealthChart(),
+          items: data.categorySales,
+          totalSales: data.totalSales,
+          onTap: () => onDetails('sales_mix'),
+        ),
+        if (_showInventoryHealth) ...[
+          _SectionTitle('Inventory health', '${data.totalSkus} total SKUs'),
+          _InventoryCard(data: data, onTap: () => onDetails('inventory')),
+          const _InventoryHealthChart(),
+        ],
         const _SectionTitle('Management attention', 'Requires review'),
         _AlertCard(alerts: data.managementAlerts),
       ],
@@ -970,17 +976,22 @@ class _BusinessTab extends StatelessWidget {
           selectedLocation: selectedLocation,
           onChanged: onLocationChanged,
         ),
-        const _SectionTitle('Business metrics'),
-        _KpiGrid(kpis: data.kpis),
         const _SectionTitle('Sales by branch', 'Branch comparison'),
         _VerticalBarChart(
             items: data.branchSales, color: const Color(0xff2f73d9)),
         const _SectionTitle(
             'Sales by category', 'Tiles, granite and sanitaryware mix'),
         _SalesMixCard(
-            items: data.categorySales, onTap: () => onDetails('sales_mix')),
-        const _SectionTitle(
-            'Salesman target achievement', 'Tap chart for all salesmen'),
+          items: data.categorySales,
+          totalSales: data.totalSales,
+          onTap: () => onDetails('sales_mix'),
+        ),
+        _SectionTitle(
+          'Salesman target achievement',
+          null,
+          'View all',
+          () => onDetails('salesmen'),
+        ),
         _VerticalBarChart(
             items: data.salesmanSales,
             color: const Color(0xff2bb673),
@@ -1016,17 +1027,119 @@ class _OwnerDetailRecord {
   final String title;
   final String subtitle;
   final List<String> lines;
+  final int? salesmanId;
 
-  const _OwnerDetailRecord(this.title, this.subtitle, this.lines);
+  const _OwnerDetailRecord(this.title, this.subtitle, this.lines,
+      {this.salesmanId});
 }
 
-class _OwnerDataDetailsScreen extends StatelessWidget {
+class _OwnerDataDetailsScreen extends StatefulWidget {
   final String type;
 
   const _OwnerDataDetailsScreen({required this.type});
 
+  @override
+  State<_OwnerDataDetailsScreen> createState() =>
+      _OwnerDataDetailsScreenState();
+}
+
+class _OwnerDataDetailsScreenState extends State<_OwnerDataDetailsScreen> {
+  late Future<ResponseSmartAuditor> _salesmenFuture;
+  final Set<int> _expanded = {};
+  String _salesmanSearchQuery = '';
+  List<VisitorItem> _notConvertedLeads = [];
+  bool _isLoadingLeads = false;
+  String _leadsSearchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _salesmenFuture = widget.type == 'salesmen'
+        ? _loadSalesmen()
+        : Future.value(ResponseSmartAuditor());
+    if (widget.type == 'leads') {
+      _loadNotConvertedLeads();
+    }
+  }
+
+  Future<void> _loadNotConvertedLeads() async {
+    setState(() => _isLoadingLeads = true);
+    final visitors = await VisitorService.fetchVisitors(
+      ownerId: AppUser.sharedInstance.id,
+      isConverted: false,
+    );
+    final notConverted = visitors.where((v) => !v.isConverted).toList();
+    if (mounted) {
+      setState(() {
+        _notConvertedLeads = notConverted.isNotEmpty
+            ? notConverted
+            : _fallbackNotConvertedLeads();
+        _isLoadingLeads = false;
+      });
+    }
+  }
+
+  static List<VisitorItem> _fallbackNotConvertedLeads() => [
+        VisitorItem(
+          id: 101,
+          receptionistId: 1,
+          visitorName: 'Mahesh Patil',
+          contact: '9822014589',
+          isConverted: false,
+          reason:
+              'Looking for 800x1600 glazed vitrified tiles, currently out of stock',
+          salesmanId: 234,
+          salesmanName: 'Surbhi Sikchi',
+          receptionistName: 'Sneha Jadhav',
+          receptionistLocation: 'Kolhapur',
+          createdAt: '2026-10-25 11:30:00',
+        ),
+        VisitorItem(
+          id: 102,
+          receptionistId: 2,
+          visitorName: 'Rajesh Kulkarni',
+          contact: '9423187654',
+          isConverted: false,
+          reason:
+              'Price comparison with local competitor; awaiting discount approval',
+          salesmanId: 235,
+          salesmanName: 'Sudarshan Anuse',
+          receptionistName: 'Pooja Mane',
+          receptionistLocation: 'Belgav',
+          createdAt: '2026-10-25 14:15:00',
+        ),
+        VisitorItem(
+          id: 103,
+          receptionistId: 3,
+          visitorName: 'Amit Deshmukh',
+          contact: '9890123456',
+          isConverted: false,
+          reason: 'Sanitaryware catalogue selection pending architect approval',
+          salesmanId: 236,
+          salesmanName: 'Akshay Kurne',
+          receptionistName: 'Kavita Shinde',
+          receptionistLocation: 'Mudaltittha',
+          createdAt: '2026-10-24 16:45:00',
+        ),
+        VisitorItem(
+          id: 104,
+          receptionistId: 4,
+          visitorName: 'Vikram Shinde',
+          contact: '9765432109',
+          isConverted: false,
+          reason: 'Delivery lead time longer than required project deadline',
+          salesmanId: 237,
+          salesmanName: 'Archana Kumbhar',
+          receptionistName: 'Sunita Chavan',
+          receptionistLocation: 'Examba',
+          createdAt: '2026-10-23 10:20:00',
+        ),
+      ];
+
   String get _title {
-    switch (type) {
+    switch (widget.type) {
+      case 'leads':
+        return 'Not Converted Leads';
       case 'open_orders':
         return 'Open orders';
       case 'customers':
@@ -1045,22 +1158,25 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
   }
 
   List<_OwnerDetailRecord> get _records {
-    switch (type) {
+    switch (widget.type) {
       case 'open_orders':
         return const [
           _OwnerDetailRecord('ST-1042 · Royal Ceramic', 'Ready for dispatch', [
             'Showroom: Kolhapur',
+            'Salesman: Surbhi Sikchi',
             'Delivery: Today, 4:00 PM',
             'Order value: ₹68,500'
           ]),
           _OwnerDetailRecord('ST-1043 · Shree Tiles', 'Loading scheduled', [
             'Showroom: Belgav',
+            'Salesman: Sudarshan Anuse',
             'Delivery: Today, 5:30 PM',
             'Order value: ₹42,800'
           ]),
           _OwnerDetailRecord(
               'ST-1044 · Balaji Tiles', 'Vehicle assignment pending', [
             'Showroom: Mudaltittha',
+            'Salesman: Akshay Kurne',
             'Delivery: Today, 6:00 PM',
             'Order value: ₹31,200'
           ]),
@@ -1208,16 +1324,32 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
       final target = '${row['target_amount'] ?? 0}';
       final actual = '${row['actual_sales'] ?? 0}';
       final achievement = '${row['achievement_pct'] ?? 0}%';
-      return _OwnerDetailRecord(name, '$achievement achievement', [
-        'Branch: ${row['location'] ?? 'All locations'}',
-        'Target: ₹$target · Actual: ₹$actual',
-        'Invoices: ${row['invoice_count'] ?? 'Pending ERP data'} · Gap: ${row['variance_amount'] ?? 0}',
-      ]);
+      return _OwnerDetailRecord(
+          name,
+          '$achievement achievement',
+          [
+            'Branch: ${row['location'] ?? 'All locations'}',
+            'Target: ₹$target · Actual: ₹$actual',
+            'Invoices: ${row['invoice_count'] ?? 'Pending ERP data'} · Gap: ${row['variance_amount'] ?? 0}',
+          ],
+          salesmanId: int.tryParse('${row['salesman_id'] ?? ''}'));
     }).toList();
   }
 
-  Widget _buildScreen(BuildContext context, List<_OwnerDetailRecord> records) =>
-      Scaffold(
+  Widget _buildScreen(BuildContext context, List<_OwnerDetailRecord> records) {
+    final query = _salesmanSearchQuery.trim().toLowerCase();
+    final visibleRecords = widget.type == 'salesmen' && query.isNotEmpty
+        ? records.where((record) {
+            final searchable = [
+              record.title,
+              record.subtitle,
+              ...record.lines,
+            ].join(' ').toLowerCase();
+            return searchable.contains(query);
+          }).toList()
+        : records;
+
+    return Scaffold(
         backgroundColor: const Color(0xfff5f7fb),
         appBar: AppBar(
             title: Text(_title),
@@ -1227,14 +1359,58 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (type == 'salesmen')
+            if (widget.type == 'salesmen')
               const Padding(
                 padding: EdgeInsets.only(bottom: 14),
                 child: Text('Current month · top performers first',
                     style: TextStyle(
                         color: Color(0xff68758b), fontWeight: FontWeight.w600)),
               ),
-            ...records
+            if (widget.type == 'salesmen') ...[
+              TextField(
+                onChanged: (value) =>
+                    setState(() => _salesmanSearchQuery = value),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search by salesman or branch',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _salesmanSearchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () =>
+                              setState(() => _salesmanSearchQuery = ''),
+                        ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xffe8edf5)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xff1769aa)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (visibleRecords.isEmpty && widget.type == 'salesmen')
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: Text('No salesmen match your search',
+                      style: TextStyle(color: Color(0xff68758b))),
+                ),
+              ),
+            ...visibleRecords
                 .map((record) => Container(
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(16),
@@ -1260,6 +1436,21 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
                                         fontSize: 12,
                                         color: Color(0xff34445d))),
                               )),
+                          if (widget.type == 'salesmen' &&
+                              record.salesmanId != null) ...[
+                            const Divider(),
+                            _SalesmanAdvancePanel(
+                              key: ValueKey('advance_${record.salesmanId}'),
+                              salesmanId: record.salesmanId!,
+                              ownerId: AppUser.sharedInstance.id,
+                              expanded: _expanded.contains(record.salesmanId),
+                              onToggle: () => setState(() {
+                                if (!_expanded.add(record.salesmanId!)) {
+                                  _expanded.remove(record.salesmanId);
+                                }
+                              }),
+                            ),
+                          ],
                         ],
                       ),
                     ))
@@ -1267,12 +1458,14 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
           ],
         ),
       );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (type != 'salesmen') return _buildScreen(context, _records);
+    if (widget.type == 'leads') return _buildLeadsScreen(context);
+    if (widget.type != 'salesmen') return _buildScreen(context, _records);
     return FutureBuilder<ResponseSmartAuditor>(
-      future: _loadSalesmen(),
+      future: _salesmenFuture,
       builder: (context, snapshot) {
         final records = snapshot.hasData && snapshot.data!.status
             ? _recordsFromApi(snapshot.data!.body)
@@ -1280,6 +1473,518 @@ class _OwnerDataDetailsScreen extends StatelessWidget {
         return _buildScreen(context, records);
       },
     );
+  }
+
+  Widget _buildLeadsScreen(BuildContext context) {
+    final filtered = _notConvertedLeads.where((v) {
+      if (_leadsSearchQuery.isEmpty) return true;
+      final q = _leadsSearchQuery.toLowerCase();
+      return v.visitorName.toLowerCase().contains(q) ||
+          v.contact.contains(q) ||
+          (v.salesmanName ?? '').toLowerCase().contains(q) ||
+          (v.reason ?? '').toLowerCase().contains(q) ||
+          (v.receptionistLocation ?? '').toLowerCase().contains(q) ||
+          (v.receptionistName ?? '').toLowerCase().contains(q);
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: const Color(0xfff5f7fb),
+      appBar: AppBar(
+        title: Text(
+          'Not Converted Leads (${_notConvertedLeads.length})',
+          style: GoogleFonts.poppins(
+            color: const Color(0xff16233b),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xff16233b),
+        elevation: 0,
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadNotConvertedLeads,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: TextField(
+                onChanged: (val) =>
+                    setState(() => _leadsSearchQuery = val.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Search by visitor name, contact, or salesman...',
+                  hintStyle: GoogleFonts.poppins(fontSize: 13),
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _isLoadingLeads
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.assignment_ind_outlined,
+                                  size: 64, color: Colors.grey.shade400),
+                              const SizedBox(height: 12),
+                              Text(
+                                _notConvertedLeads.isEmpty
+                                    ? 'No not-converted leads tracked yet'
+                                    : 'No matching leads found',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: filtered.length,
+                          itemBuilder: (ctx, idx) {
+                            final v = filtered[idx];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 1.5,
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            v.visitorName,
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                              color: const Color(0xff16233b),
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange.shade100,
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.close,
+                                                size: 14,
+                                                color: Colors.orange.shade900,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Not Converted',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.orange.shade900,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.phone,
+                                            size: 15, color: Colors.grey),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          v.contact,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (v.reason != null &&
+                                        v.reason!.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade100,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Icon(Icons.info_outline,
+                                                size: 14, color: Colors.grey),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                'Reason: ${v.reason!}',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12,
+                                                  color: Colors.black87,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    if (v.salesmanName != null &&
+                                        v.salesmanName!.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.support_agent,
+                                              size: 15,
+                                              color: Colors.blueGrey),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Salesman: ${v.salesmanName!}',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: Colors.blueGrey.shade800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if ((v.receptionistLocation != null &&
+                                            v.receptionistLocation!
+                                                .isNotEmpty) ||
+                                        (v.receptionistName != null &&
+                                            v.receptionistName!.isNotEmpty)) ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                              Icons.storefront_outlined,
+                                              size: 15,
+                                              color: Color(0xff1769aa)),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Showroom: ${v.receptionistLocation ?? 'Showroom'}${v.receptionistName != null ? ' · Tracked by: ${v.receptionistName}' : ''}',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: const Color(0xff1769aa),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      v.createdAt,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdvanceEntryDialog extends StatefulWidget {
+  final String kind;
+  final double balance;
+
+  const _AdvanceEntryDialog({
+    required this.kind,
+    required this.balance,
+  });
+
+  @override
+  State<_AdvanceEntryDialog> createState() => _AdvanceEntryDialogState();
+}
+
+class _AdvanceEntryDialogState extends State<_AdvanceEntryDialog> {
+  final _amountController = TextEditingController();
+  final _noteController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  DateTime _selectedDate = DateTime.now();
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAdvance = widget.kind == 'advance';
+    return AlertDialog(
+      title: Text(isAdvance ? 'Add advance amount' : 'Add repayment'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _amountController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Amount',
+                  prefixText: '₹ ',
+                ),
+                validator: (v) {
+                  final n = double.tryParse((v ?? '').trim());
+                  if (n == null || n <= 0) return 'Enter a valid amount';
+                  if (!isAdvance && n > widget.balance) {
+                    return 'Maximum repayment is ₹${widget.balance.toStringAsFixed(2)}';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Date'),
+                subtitle: Text(
+                  '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}',
+                ),
+                trailing: const Icon(Icons.calendar_month),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime.now(),
+                  );
+                  if (picked != null) {
+                    setState(() => _selectedDate = picked);
+                  }
+                },
+              ),
+              TextField(
+                controller: _noteController,
+                decoration: const InputDecoration(labelText: 'Note (optional)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, {
+                'amount': _amountController.text.trim(),
+                'date':
+                    '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}',
+                'note': _noteController.text.trim(),
+              });
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SalesmanAdvancePanel extends StatefulWidget {
+  final int salesmanId;
+  final int ownerId;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _SalesmanAdvancePanel({
+    Key? key,
+    required this.salesmanId,
+    required this.ownerId,
+    required this.expanded,
+    required this.onToggle,
+  }) : super(key: key);
+
+  @override
+  State<_SalesmanAdvancePanel> createState() => _SalesmanAdvancePanelState();
+}
+
+class _SalesmanAdvancePanelState extends State<_SalesmanAdvancePanel> {
+  Future<ResponseSmartAuditor>? _ledgerFuture;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.expanded) {
+      _ledgerFuture = _loadLedger();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SalesmanAdvancePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.expanded &&
+        (_ledgerFuture == null ||
+            widget.salesmanId != oldWidget.salesmanId)) {
+      _ledgerFuture = _loadLedger();
+    }
+  }
+
+  Future<ResponseSmartAuditor> _loadLedger() =>
+      Request.sharedInstance.postRequest({
+        'owner_id': widget.ownerId,
+        'salesman_id': widget.salesmanId,
+        'action': 'list',
+      }, APIConstant.ownerSalesmanAdvances);
+
+  Future<void> _showEntryForm(String kind, double balance) async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _AdvanceEntryDialog(kind: kind, balance: balance),
+    );
+
+    if (result == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+
+    final response = await Request.sharedInstance.postRequest({
+      'owner_id': widget.ownerId,
+      'salesman_id': widget.salesmanId,
+      'action': 'add',
+      'kind': kind,
+      'amount': result['amount'],
+      'entry_date': result['date'],
+      'note': result['note'],
+    }, APIConstant.ownerSalesmanAdvances);
+
+    if (!mounted) return;
+
+    setState(() {
+      _busy = false;
+      _ledgerFuture = _loadLedger();
+    });
+
+    messenger?.showSnackBar(
+      SnackBar(
+          content: Text(response.status ? 'Saved' : response.errorMessage)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+          onTap: widget.onToggle,
+          child: Row(children: [
+            const Icon(Icons.account_balance_wallet_outlined,
+                color: Color(0xff1769aa)),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: Text('Advance and repayments',
+                    style: TextStyle(fontWeight: FontWeight.w600))),
+            Icon(widget.expanded ? Icons.expand_less : Icons.expand_more)
+          ])),
+      if (widget.expanded)
+        FutureBuilder<ResponseSmartAuditor>(
+            future: _ledgerFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Center(
+                        child: CircularProgressIndicator(strokeWidth: 2)));
+              }
+              final data = snapshot.data?.body;
+              if (snapshot.data?.status != true || data is! Map) {
+                return Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(snapshot.data?.errorMessage ??
+                        'Could not load ledger'));
+              }
+              final total = double.tryParse('${data['total_advance']}') ?? 0;
+              final repaid = double.tryParse('${data['total_repaid']}') ?? 0;
+              final balance = double.tryParse('${data['balance']}') ?? 0;
+              final entries = (data['entries'] as List? ?? []).cast<Map>();
+              return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                            'Advanced: ₹${total.toStringAsFixed(2)}  ·  Repaid: ₹${repaid.toStringAsFixed(2)}  ·  Balance: ₹${balance.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600))),
+                    Wrap(spacing: 8, children: [
+                      OutlinedButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _showEntryForm('advance', balance),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('Add advance')),
+                      OutlinedButton.icon(
+                          onPressed: _busy || balance <= 0
+                              ? null
+                              : () => _showEntryForm('repayment', balance),
+                          icon: const Icon(Icons.remove, size: 16),
+                          label: const Text('Add repayment'))
+                    ]),
+                    if (_busy) const LinearProgressIndicator(),
+                    ...entries.map((entry) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                            '${entry['kind'] == 'advance' ? 'Advance added' : 'Repayment'} · ₹${entry['amount']}'),
+                        subtitle: Text(
+                            '${entry['entry_date']}${(entry['note'] ?? '').toString().isEmpty ? '' : ' · ${entry['note']}'}'),
+                        leading: Icon(
+                            entry['kind'] == 'advance'
+                                ? Icons.call_received
+                                : Icons.call_made,
+                            color: entry['kind'] == 'advance'
+                                ? Colors.orange
+                                : Colors.green))),
+                    if (entries.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text('No advance or repayment entries yet.',
+                              style: TextStyle(color: Colors.grey))),
+                  ]);
+            }),
+    ]);
   }
 }
 
@@ -1330,24 +2035,76 @@ class _GreetingCard extends StatelessWidget {
 class _SectionTitle extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  const _SectionTitle(this.title, [this.subtitle]);
+  const _SectionTitle(
+    this.title, [
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  ]);
 
   @override
   Widget build(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                color: const Color(0xff16233b),
-                fontWeight: FontWeight.w700,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    color: const Color(0xff16233b),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (actionLabel != null &&
+                    subtitle != null &&
+                    subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style:
+                        const TextStyle(fontSize: 11, color: Color(0xff7c8798)),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (subtitle != null && subtitle!.isNotEmpty)
+          const SizedBox(width: 8),
+          if (actionLabel != null && onAction != null)
+            InkWell(
+              onTap: onAction,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      actionLabel!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xff1769aa),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 11,
+                      color: Color(0xff1769aa),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (subtitle != null && subtitle!.isNotEmpty)
             Text(
               subtitle!,
               style: const TextStyle(fontSize: 11, color: Color(0xff7c8798)),
@@ -1433,9 +2190,14 @@ class _MiniMetric extends StatelessWidget {
 
 class _SalesMixCard extends StatelessWidget {
   final List<OwnerBreakdown> items;
+  final String? totalSales;
   final VoidCallback? onTap;
 
-  const _SalesMixCard({required this.items, this.onTap});
+  const _SalesMixCard({
+    required this.items,
+    this.totalSales,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1446,6 +2208,10 @@ class _SalesMixCard extends StatelessWidget {
       const Color(0xff8556d8),
       const Color(0xff9aa7b8),
     ];
+
+    final totalAmount = _parseCurrency(totalSales);
+    final totalPercent =
+        items.fold<double>(0, (sum, item) => sum + item.amount);
 
     return InkWell(
       onTap: onTap,
@@ -1464,23 +2230,33 @@ class _SalesMixCard extends StatelessWidget {
                   colors: colors,
                 ),
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Sales',
-                        style: TextStyle(
-                            color: Colors.grey.shade600, fontSize: 11),
-                      ),
-                      Text(
-                        '100%',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20,
-                          color: const Color(0xff16233b),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Total sales',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            totalSales ?? '₹0',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              color: const Color(0xff16233b),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1513,7 +2289,11 @@ class _SalesMixCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            items[index].displayValue,
+                            _getCategoryValue(
+                              items[index],
+                              totalAmount,
+                              totalPercent,
+                            ),
                             style: const TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.w700),
                           ),
@@ -1527,6 +2307,62 @@ class _SalesMixCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  double _parseCurrency(String? val) {
+    if (val == null || val.isEmpty) return 0;
+    final clean = val.replaceAll('₹', '').replaceAll(',', '').trim();
+    final lower = clean.toLowerCase();
+    if (lower.endsWith('cr')) {
+      final num =
+          double.tryParse(lower.substring(0, lower.length - 2).trim()) ?? 0;
+      return num * 10000000;
+    }
+    if (lower.endsWith('l')) {
+      final num =
+          double.tryParse(lower.substring(0, lower.length - 1).trim()) ?? 0;
+      return num * 100000;
+    }
+    if (lower.endsWith('k')) {
+      final num =
+          double.tryParse(lower.substring(0, lower.length - 1).trim()) ?? 0;
+      return num * 1000;
+    }
+    return double.tryParse(clean) ?? 0;
+  }
+
+  String _formatCurrencyAmount(double amount) {
+    if (amount >= 100000) {
+      final inLakh = amount / 100000;
+      final formatted =
+          inLakh >= 10 ? inLakh.toStringAsFixed(1) : inLakh.toStringAsFixed(2);
+      final trimmed = formatted
+          .replaceAll(RegExp(r'\.00$'), '')
+          .replaceAll(RegExp(r'(\.[0-9])0$'), r'$1');
+      return '₹$trimmed L';
+    } else if (amount >= 1000) {
+      final inK = amount / 1000;
+      final formatted = inK.toStringAsFixed(1);
+      final trimmed = formatted.replaceAll(RegExp(r'\.0$'), '');
+      return '₹$trimmed K';
+    } else {
+      return '₹${amount.round()}';
+    }
+  }
+
+  String _getCategoryValue(
+    OwnerBreakdown item,
+    double totalAmount,
+    double totalPercent,
+  ) {
+    if (item.displayValue.contains('₹')) {
+      return item.displayValue;
+    }
+    if (totalAmount > 0 && totalPercent > 0) {
+      final categoryAmount = totalAmount * (item.amount / totalPercent);
+      return _formatCurrencyAmount(categoryAmount);
+    }
+    return item.displayValue;
   }
 }
 
@@ -1797,12 +2633,13 @@ class _AlertDetailsScreen extends StatelessWidget {
   void _showActionMessage(BuildContext context, String title, String message) {
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: Text(title),
         content: Text(message),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('OK')),
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('OK')),
         ],
       ),
     );
@@ -1963,16 +2800,19 @@ class _AlertCard extends StatelessWidget {
       return const [
         _AlertRecord('ST-1042 · Royal Ceramic', 'Ready for dispatch', [
           _AlertDetailRow('Showroom', 'Kolhapur'),
+          _AlertDetailRow('Salesman', 'Surbhi Sikchi'),
           _AlertDetailRow('Delivery', 'Today, 4:00 PM'),
           _AlertDetailRow('Value', '₹68,500')
         ]),
         _AlertRecord('ST-1043 · Shree Tiles', 'Loading scheduled', [
           _AlertDetailRow('Showroom', 'Belgav'),
+          _AlertDetailRow('Salesman', 'Sudarshan Anuse'),
           _AlertDetailRow('Delivery', 'Today, 5:30 PM'),
           _AlertDetailRow('Value', '₹42,800')
         ]),
         _AlertRecord('ST-1044 · Balaji Tiles', 'Vehicle assignment pending', [
           _AlertDetailRow('Showroom', 'Mudaltittha'),
+          _AlertDetailRow('Salesman', 'Akshay Kurne'),
           _AlertDetailRow('Delivery', 'Today, 6:00 PM'),
           _AlertDetailRow('Value', '₹31,200')
         ]),

@@ -7,6 +7,7 @@ import 'package:shyam_tiles/model/app_settings.dart';
 import 'homepage.dart';
 import 'receptionist_screen.dart';
 import 'owner_dashboard.dart';
+import 'sales_manager_dashboard.dart';
 import 'signup.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -203,13 +204,17 @@ class _LoginState extends State<Login> {
                                       await appUser.userLogin();
 
                                   UtilFunctions.hideLoader();
-                                  
+
                                   // Add debugging information
-                                  print("Login Response Status: ${responseSmartAuditor.status}");
-                                  print("Login Response Message: ${responseSmartAuditor.statusMessage}");
-                                  print("Login Response Error: ${responseSmartAuditor.errorMessage}");
-                                  print("Login Response Body: ${responseSmartAuditor.body}");
-                                  
+                                  print(
+                                      "Login Response Status: ${responseSmartAuditor.status}");
+                                  print(
+                                      "Login Response Message: ${responseSmartAuditor.statusMessage}");
+                                  print(
+                                      "Login Response Error: ${responseSmartAuditor.errorMessage}");
+                                  print(
+                                      "Login Response Body: ${responseSmartAuditor.body}");
+
                                   if (responseSmartAuditor.status &&
                                       responseSmartAuditor.body != null) {
                                     var data = responseSmartAuditor.body;
@@ -223,6 +228,12 @@ class _LoginState extends State<Login> {
                                         AppUser.ownerUserType) {
                                       destination =
                                           const OwnerDashboardScreen();
+                                    } else if (appUser.user_type ==
+                                        AppUser.salesManagerUserType ||
+                                        appUser.user_type ==
+                                            AppUser.showroomManagerUserType) {
+                                      destination =
+                                          const SalesManagerDashboardScreen();
                                     } else if (appUser.user_type == 3) {
                                       destination = const ReceptionistScreen();
                                     } else {
@@ -337,8 +348,7 @@ class _LoginState extends State<Login> {
                     ),
 
                     // ── Sign Up link (visible only when admin enables it) ──
-                    if (AppSettings.sharedInstance.signupEnabled) ...
-                    [
+                    if (AppSettings.sharedInstance.signupEnabled) ...[
                       SizedBox(height: 20),
                       GestureDetector(
                         onTap: () {
@@ -374,7 +384,6 @@ class _LoginState extends State<Login> {
                         ),
                       ),
                     ],
-
                   ],
                 ),
               ),

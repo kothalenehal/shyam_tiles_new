@@ -117,19 +117,20 @@ class _HomeContentState extends State<HomeContent> {
     allProducts.clear();
     trendingProducts.clear();
     latestProducts.clear();
-    
+
     AppProducts appProducts = AppProducts();
     ResponseSmartAuditor responseSmartAuditor = await appProducts.getProducts();
 
     print("fetchProducts - Status: ${responseSmartAuditor.status}");
-    print("fetchProducts - StatusMessage: ${responseSmartAuditor.statusMessage}");
+    print(
+        "fetchProducts - StatusMessage: ${responseSmartAuditor.statusMessage}");
     print("fetchProducts - ErrorMessage: ${responseSmartAuditor.errorMessage}");
 
     if (responseSmartAuditor.status) {
       var productsList = responseSmartAuditor.body;
       print("fetchProducts - Body type: ${productsList.runtimeType}");
       print("fetchProducts - Body: $productsList");
-      
+
       if (productsList != null && productsList is List<AppProducts>) {
         setState(() {
           for (AppProducts product in productsList) {
@@ -142,7 +143,8 @@ class _HomeContentState extends State<HomeContent> {
             }
           }
           print("fetchProducts - Total products: ${allProducts.length}");
-          print("fetchProducts - Trending products: ${trendingProducts.length}");
+          print(
+              "fetchProducts - Trending products: ${trendingProducts.length}");
           print("fetchProducts - Latest products: ${latestProducts.length}");
           widget.refreshDrawer();
         });
@@ -150,7 +152,8 @@ class _HomeContentState extends State<HomeContent> {
         print("fetchProducts - Invalid response body type or null");
       }
     } else {
-      print("fetchProducts - API call failed: ${responseSmartAuditor.errorMessage}");
+      print(
+          "fetchProducts - API call failed: ${responseSmartAuditor.errorMessage}");
     }
   }
 

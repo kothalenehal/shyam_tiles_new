@@ -17,7 +17,9 @@ class SalesmanItem {
 
   factory SalesmanItem.fromJson(Map<String, dynamic> json) {
     return SalesmanItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
       name: json['name']?.toString() ?? '',
       contact: json['contact']?.toString() ?? '',
       location: json['location']?.toString() ?? '',
@@ -35,7 +37,10 @@ class VisitorItem {
   final int? salesmanId;
   final String? salesmanName;
   final String? salesmanContact;
+  final String? receptionistName;
+  final String? receptionistLocation;
   final String createdAt;
+  final List<Map<String, dynamic>> followUps;
 
   VisitorItem({
     required this.id,
@@ -47,17 +52,21 @@ class VisitorItem {
     this.salesmanId,
     this.salesmanName,
     this.salesmanContact,
+    this.receptionistName,
+    this.receptionistLocation,
+    this.followUps = const [],
     required this.createdAt,
   });
 
   factory VisitorItem.fromJson(Map<String, dynamic> json) {
     final rawConverted = json['is_converted'];
-    final bool converted = rawConverted == 1 ||
-        rawConverted == '1' ||
-        rawConverted == true;
+    final bool converted =
+        rawConverted == 1 || rawConverted == '1' || rawConverted == true;
 
     return VisitorItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
       receptionistId: json['receptionist_id'] is int
           ? json['receptionist_id']
           : int.tryParse(json['receptionist_id'].toString()) ?? 0,
@@ -72,7 +81,12 @@ class VisitorItem {
           : null,
       salesmanName: json['salesman_name']?.toString(),
       salesmanContact: json['salesman_contact']?.toString(),
+      receptionistName: json['receptionist_name']?.toString(),
+      receptionistLocation: json['receptionist_location']?.toString(),
       createdAt: json['created_at']?.toString() ?? '',
+      followUps: (json['follow_ups'] as List? ?? [])
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(),
     );
   }
 
@@ -90,6 +104,21 @@ class VisitorItem {
 }
 
 class VisitorService {
+  static Future<ResponseSmartAuditor> addFollowUp({
+    required int visitorId,
+    required int actorId,
+    required String actorRole,
+    required String followUpDate,
+    String? note,
+  }) =>
+      Request.sharedInstance.postRequest({
+        'visitor_id': visitorId,
+        'actor_id': actorId,
+        'actor_role': actorRole,
+        'follow_up_date': followUpDate,
+        'note': note ?? '',
+      }, APIConstant.addVisitorFollowUp);
+
   static Future<List<SalesmanItem>> fetchSalesmen({String? location}) async {
     try {
       final Map<String, dynamic> body = {};
@@ -101,7 +130,8 @@ class VisitorService {
 
       if (response.status && response.body is List) {
         return (response.body as List)
-            .map((item) => SalesmanItem.fromJson(Map<String, dynamic>.from(item)))
+            .map((item) =>
+                SalesmanItem.fromJson(Map<String, dynamic>.from(item)))
             .toList();
       }
     } catch (e) {
@@ -127,7 +157,8 @@ class VisitorService {
       'salesman_id': salesmanId,
     };
 
-    return await Request.sharedInstance.postRequest(body, APIConstant.addVisitor);
+    return await Request.sharedInstance
+        .postRequest(body, APIConstant.addVisitor);
   }
 
   static Future<ResponseSmartAuditor> updateVisitor({
@@ -149,20 +180,37 @@ class VisitorService {
       'salesman_id': salesmanId,
     };
 
-    return await Request.sharedInstance.postRequest(body, APIConstant.updateVisitor);
+    return await Request.sharedInstance
+        .postRequest(body, APIConstant.updateVisitor);
   }
 
-  static Future<List<VisitorItem>> fetchVisitors(int receptionistId) async {
+  static Future<List<VisitorItem>> fetchVisitors({
+    int? receptionistId,
+    int? salesmanId,
+    int? ownerId,
+    bool? isConverted,
+  }) async {
     try {
-      final Map<String, dynamic> body = {
-        'receptionist_id': receptionistId,
-      };
+      final Map<String, dynamic> body = {};
+      if (receptionistId != null && receptionistId > 0) {
+        body['receptionist_id'] = receptionistId;
+      }
+      if (salesmanId != null && salesmanId > 0) {
+        body['salesman_id'] = salesmanId;
+      }
+      if (ownerId != null && ownerId > 0) {
+        body['owner_id'] = ownerId;
+      }
+      if (isConverted != null) {
+        body['is_converted'] = isConverted ? 1 : 0;
+      }
       final ResponseSmartAuditor response = await Request.sharedInstance
           .postRequest(body, APIConstant.getVisitors);
 
       if (response.status && response.body is List) {
         return (response.body as List)
-            .map((item) => VisitorItem.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+                (item) => VisitorItem.fromJson(Map<String, dynamic>.from(item)))
             .toList();
       }
     } catch (e) {

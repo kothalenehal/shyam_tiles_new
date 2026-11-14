@@ -5,6 +5,7 @@ import 'homepage.dart';
 import 'login.dart';
 import 'receptionist_screen.dart';
 import 'owner_dashboard.dart';
+import 'sales_manager_dashboard.dart';
 import 'package:shyam_tiles/model/user.dart';
 import 'package:shyam_tiles/model/app_settings.dart';
 
@@ -49,6 +50,11 @@ class SplashScreenState extends State<MyHomePage> {
         destination = const Login();
       } else if (AppUser.sharedInstance.user_type == AppUser.ownerUserType) {
         destination = const OwnerDashboardScreen();
+      } else if (AppUser.sharedInstance.user_type ==
+          AppUser.salesManagerUserType ||
+          AppUser.sharedInstance.user_type ==
+              AppUser.showroomManagerUserType) {
+        destination = const SalesManagerDashboardScreen();
       } else if (AppUser.sharedInstance.user_type == 3) {
         destination = const ReceptionistScreen();
       } else {

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shyam_tiles/model/user.dart';
 import 'package:shyam_tiles/model/appProducts.dart';
 import 'package:shyam_tiles/common/reponse.dart';
+import 'package:shyam_tiles/common/api_constant.dart';
 import 'package:shyam_tiles/qrcode.dart';
 
 class TokenScreen extends StatefulWidget {
@@ -49,7 +50,7 @@ class _TokenScreenState extends State<TokenScreen> {
     
     // Use POST request with body for token fetching
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/apis/token/get'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/apis/token/get'));
     
     request.body = json.encode({
       "vendor_id": AppUser.sharedInstance.id.toString()
@@ -187,7 +188,7 @@ class _TokenScreenState extends State<TokenScreen> {
 
     var request = http.Request(
       'POST',
-      Uri.parse('https://shyamtilesadmin.on-forge.com/api/delete_token'),
+      Uri.parse('${APIConstant.baseUrl}/api/delete_token'),
     );
     
     var requestBody = {
@@ -539,7 +540,7 @@ class _TokenScreenState extends State<TokenScreen> {
       'Cookie': 'ci_session=f2lli9st2c16fmtr34pf835fb5o733dh'
     };
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/apis/token/delete-product'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/apis/token/delete-product'));
 
     // Convert the product data to the required format
     var requestBody = {
@@ -593,7 +594,7 @@ class _TokenScreenState extends State<TokenScreen> {
       'Cookie': 'ci_session=f2lli9st2c16fmtr34pf835fb5o733dh'
     };
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/apis/token/store'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/apis/token/store'));
 
     // Convert the product data to the required format (similar to save token API)
     var requestBody = {
@@ -664,7 +665,7 @@ class _TokenScreenState extends State<TokenScreen> {
       'Cookie': 'ci_session=f2lli9st2c16fmtr34pf835fb5o733dh'
     };
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/apis/token/edit-product'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/apis/token/edit-product'));
 
     // Convert the product data to the required format
     var requestBody = {
@@ -747,7 +748,7 @@ class _TokenScreenState extends State<TokenScreen> {
       'Cookie': 'ci_session=f2lli9st2c16fmtr34pf835fb5o733dh'
     };
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/api/edit_token'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/api/edit_token'));
 
     // Convert the token data to the required format (matching the API screenshot)
     var requestBody = {
@@ -837,7 +838,7 @@ class _TokenScreenState extends State<TokenScreen> {
       'Cookie': 'ci_session=f2lli9st2c16fmtr34pf835fb5o733dh'
     };
     var request = http.Request(
-        'POST', Uri.parse('https://shyamtilesadmin.on-forge.com/apis/token/store'));
+        'POST', Uri.parse('${APIConstant.baseUrl}/apis/token/store'));
 
     // Convert the token data to the required format
     // Extract only the date part (YYYY-MM-DD) from the full datetime

@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shyam_tiles/category.dart';
 import 'package:shyam_tiles/hometabcontent.dart';
-import 'package:shyam_tiles/model/appProducts.dart';
 import 'package:shyam_tiles/qrcode.dart';
-import 'package:shyam_tiles/tokens.dart';
+import 'package:shyam_tiles/salesman_dashboard.dart';
+import 'package:shyam_tiles/salesman_leads_screen.dart';
 import 'package:shyam_tiles/wishlist.dart';
 
-import 'productlist.dart';
 import 'profile.dart';
 import 'search.dart';
 
@@ -37,10 +35,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   int _selectedIndex = 0;
   final List<Widget> _widgetOptions = <Widget>[
+    const SalesmanDashboardScreen(),
     HomeContent(() {}, () {}),
-    CategoryScreen(() {}),
     const WishlistItem(),
-    TokenScreen(),
+    const SalesmanLeadsScreen(),
     const Profilescreen(),
   ];
   void fetchFilters() {}
@@ -48,10 +46,10 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
 
-    _widgetOptions[0] = HomeContent((int index) {
+    _widgetOptions[1] = HomeContent((int index) {
       setState(() {
         istileclicked = true;
-        _selectedIndex = 0;
+        _selectedIndex = 1;
       });
     }, refreshDrawer);
   }
@@ -83,7 +81,9 @@ class _HomeScreenState extends State<HomeScreen>
       body: SafeArea(
         child: Column(
           children: [
-            if (_selectedIndex != 3 && _selectedIndex != 4)
+            if (_selectedIndex != 0 &&
+                _selectedIndex != 3 &&
+                _selectedIndex != 4)
               Container(
                   height: 50,
                   margin: const EdgeInsets.all(10),
@@ -169,87 +169,90 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             )
           : null,
-      appBar: (_selectedIndex != 3 && _selectedIndex != 4)
-          ? AppBar(
-              titleSpacing: 6,
-              actions: const [SizedBox(width: 18)],
-              title: Column(
-                children: [
-                  Container(
-                    color: const Color(0xff333333),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        const SizedBox(
-                          width: 10,
-                        ),
-                        Hero(
-                          tag: 'logo',
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedIndex = 0;
-                                istileclicked = false;
-                              });
-                            },
-                            child: Image.asset(
-                              'images/bg.webp',
-                              height: 45,
+      appBar:
+          (_selectedIndex != 0 && _selectedIndex != 3 && _selectedIndex != 4)
+              ? AppBar(
+                  titleSpacing: 6,
+                  actions: const [SizedBox(width: 18)],
+                  title: Column(
+                    children: [
+                      Container(
+                        color: const Color(0xff333333),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            const SizedBox(
+                              width: 10,
                             ),
-                          ),
+                            Hero(
+                              tag: 'logo',
+                              child: InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedIndex = 0;
+                                    istileclicked = false;
+                                  });
+                                },
+                                child: Image.asset(
+                                  'images/bg.webp',
+                                  height: 45,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(
+                              width: 15,
+                            ),
+                            Hero(
+                              tag: 'logo1',
+                              child: Text(
+                                'SHYAM TILES',
+                                style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 27,
+                                    height: 30,
+                                    color: Colors.white),
+                              ),
+                            ),
+                            const Spacer(),
+                            InkWell(
+                              onTap: () async {
+                                final result = await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (context) => QRViewExample()),
+                                );
+                                if (result != null &&
+                                    result is String &&
+                                    result.isNotEmpty) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) => SearchScreen(result)),
+                                  );
+                                }
+                              },
+                              child: Image.asset(
+                                'images/qr-code.png',
+                                height: 26,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(
-                          width: 15,
-                        ),
-                        Hero(
-                          tag: 'logo1',
-                          child: Text(
-                            'SHYAM TILES',
-                            style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 27,
-                                height: 30,
-                                color: Colors.white),
-                          ),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () async {
-                            final result = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => QRViewExample()),
-                            );
-                            if (result != null && result is String && result.isNotEmpty) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => SearchScreen(result)),
-                              );
-                            }
-                          },
-                          child: Image.asset(
-                            'images/qr-code.png',
-                            height: 26,
-                          ),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  flexibleSpace: Container(
+                    decoration: const BoxDecoration(
+                      color: Color(0xff333333),
+                      // gradient: LinearGradient(
+                      //     begin: Alignment.topLeft,
+                      //     end: Alignment.bottomRight,
+                      //     colors: <Color>[Color(0xff7e7e7e), Color(0xff7e7e7e)]),
                     ),
                   ),
-                ],
-              ),
-              flexibleSpace: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xff333333),
-                  // gradient: LinearGradient(
-                  //     begin: Alignment.topLeft,
-                  //     end: Alignment.bottomRight,
-                  //     colors: <Color>[Color(0xff7e7e7e), Color(0xff7e7e7e)]),
-                ),
-              ),
-            )
-          : null,
+                )
+              : null,
 
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -268,13 +271,13 @@ class _HomeScreenState extends State<HomeScreen>
           onTap: _onItemTapped,
           items: [
             _buildBottomNavigationBarItem(
-                0, 'images/1s.png', 'images/1u.png', 'Home'),
+                0, 'images/2s.png', 'images/2u.png', 'Dashboard'),
             _buildBottomNavigationBarItem(
-                1, 'images/2s.png', 'images/2u.png', 'Category'),
+                1, 'images/1s.png', 'images/1u.png', 'Home'),
             _buildBottomNavigationBarItem(
                 2, 'images/3s.png', 'images/3u.png', 'Wishlist'),
             _buildBottomNavigationBarItem(
-                3, 'images/5u.png', 'images/5u.png', 'Token'),
+                3, 'images/5u.png', 'images/5u.png', 'Leads'),
             _buildBottomNavigationBarItem(
                 4, 'images/4u.png', 'images/4u.png', 'Profile'),
           ],
@@ -301,10 +304,12 @@ class _HomeScreenState extends State<HomeScreen>
   BottomNavigationBarItem _buildBottomNavigationBarItem(
       int index, String selectedImage, String unselectedImage, String label) {
     return BottomNavigationBarItem(
-      icon: ImageIcon(
-        AssetImage(_selectedIndex == index ? selectedImage : unselectedImage),
-        // color: _selectedIndex == index ? Colors.black : Colors.black,
-      ),
+      icon: index == 3
+          ? Icon(_selectedIndex == index ? Icons.people : Icons.people_outline)
+          : ImageIcon(
+              AssetImage(
+                  _selectedIndex == index ? selectedImage : unselectedImage),
+            ),
       label: label,
     );
   }

@@ -139,6 +139,15 @@ class OwnerDashboardData {
     );
   }
 
+  String get totalSales => kpis
+      .firstWhere(
+        (kpi) => kpi.label.toLowerCase() == 'total sales',
+        orElse: () => kpis.isNotEmpty
+            ? kpis.first
+            : const OwnerKpi('Total sales', '₹0', '0%', true),
+      )
+      .value;
+
   OwnerDashboardData forLocation(String location) {
     if (location.isEmpty || location.toLowerCase() == 'all locations') {
       return this;

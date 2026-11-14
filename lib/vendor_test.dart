@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shyam_tiles/common/api_constant.dart';
 
 class VendorTest {
-  static const String baseUrl = "https://shyamtilesadmin.on-forge.com";
+  static const String baseUrl = APIConstant.baseUrl;
   
   // Test credentials from the code comments
   static const List<Map<String, String>> testCredentials = [

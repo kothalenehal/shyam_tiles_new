@@ -64,13 +64,79 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
 
   Future<void> _loadVisitors() async {
     setState(() => _isLoadingVisitors = true);
-    final visitors = await VisitorService.fetchVisitors(AppUser.sharedInstance.id);
+    final visitors = await VisitorService.fetchVisitors(
+      receptionistId: AppUser.sharedInstance.id,
+    );
     if (mounted) {
       setState(() {
         _visitors = visitors;
         _isLoadingVisitors = false;
       });
     }
+  }
+
+  Future<void> _addVisitorFollowUp(VisitorItem visitor) async {
+    DateTime selectedDate = DateTime.now();
+    final noteController = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Add follow-up',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: const Text('Date completed'),
+              subtitle: Text(
+                  '${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}'),
+              onTap: () async {
+                final picked = await showDatePicker(
+                    context: context,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now());
+                if (picked != null) setDialogState(() => selectedDate = picked);
+              },
+            ),
+            TextField(
+                controller: noteController,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                    labelText: 'Follow-up details (optional)',
+                    hintText: 'What was discussed?')),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Log follow-up')),
+          ],
+        ),
+      ),
+    );
+    if (result != true || !mounted) {
+      noteController.dispose();
+      return;
+    }
+    final response = await VisitorService.addFollowUp(
+      visitorId: visitor.id,
+      actorId: AppUser.sharedInstance.id,
+      actorRole: 'receptionist',
+      followUpDate:
+          '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}',
+      note: noteController.text.trim(),
+    );
+    noteController.dispose();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text(response.status ? 'Follow-up added' : response.errorMessage)));
+    if (response.status) await _loadVisitors();
   }
 
   void _showSalesmanPicker({
@@ -157,7 +223,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                         hintText: 'Search by name or location...',
                         hintStyle: GoogleFonts.poppins(fontSize: 13),
                         prefixIcon: const Icon(Icons.search, size: 20),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 10),
                         filled: true,
                         fillColor: Colors.grey.shade100,
                         border: OutlineInputBorder(
@@ -206,8 +273,7 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                         ),
                         const Divider(height: 1),
                         ...filtered.map((salesman) {
-                          final isSelected =
-                              currentSelected?.id == salesman.id;
+                          final isSelected = currentSelected?.id == salesman.id;
                           final initials = salesman.name.isNotEmpty
                               ? salesman.name
                                   .trim()
@@ -223,11 +289,13 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             selected: isSelected,
-                            selectedTileColor: Colors.green.withValues(alpha: 0.08),
+                            selectedTileColor:
+                                Colors.green.withValues(alpha: 0.08),
                             leading: CircleAvatar(
                               backgroundColor: isSelected
                                   ? Colors.green.shade100
-                                  : const Color(0xff333333).withValues(alpha: 0.1),
+                                  : const Color(0xff333333)
+                                      .withValues(alpha: 0.1),
                               child: Text(
                                 initials,
                                 style: GoogleFonts.poppins(
@@ -299,7 +367,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
     final editFormKey = GlobalKey<FormState>();
     final editNameController = TextEditingController(text: visitor.visitorName);
     final editContactController = TextEditingController(text: visitor.contact);
-    final editReasonController = TextEditingController(text: visitor.reason ?? '');
+    final editReasonController =
+        TextEditingController(text: visitor.reason ?? '');
     bool editIsConverted = visitor.isConverted;
     SalesmanItem? editSalesman;
 
@@ -382,7 +451,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                   const Divider(height: 16),
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
                       child: Form(
                         key: editFormKey,
                         child: Column(
@@ -457,7 +527,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
 
                             // 3. Converted Switch Button
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
                                 color: editIsConverted
                                     ? Colors.green.withValues(alpha: 0.1)
@@ -470,7 +541,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                 ),
                               ),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
@@ -478,11 +550,14 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                         editIsConverted
                                             ? Icons.check_circle_outline
                                             : Icons.cancel_outlined,
-                                        color: editIsConverted ? Colors.green : Colors.orange.shade800,
+                                        color: editIsConverted
+                                            ? Colors.green
+                                            : Colors.orange.shade800,
                                       ),
                                       const SizedBox(width: 10),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Converted to Customer?',
@@ -529,7 +604,9 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                               style: GoogleFonts.poppins(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
-                                color: editIsConverted ? Colors.grey : Colors.black87,
+                                color: editIsConverted
+                                    ? Colors.grey
+                                    : Colors.black87,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -545,7 +622,9 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 filled: true,
-                                fillColor: editIsConverted ? Colors.grey.shade200 : Colors.grey.shade50,
+                                fillColor: editIsConverted
+                                    ? Colors.grey.shade200
+                                    : Colors.grey.shade50,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -570,11 +649,13 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                               },
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 13),
                                 decoration: BoxDecoration(
                                   color: Colors.grey.shade50,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.grey.shade400),
+                                  border:
+                                      Border.all(color: Colors.grey.shade400),
                                 ),
                                 child: Row(
                                   children: [
@@ -603,7 +684,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                     if (editSalesman != null)
                                       GestureDetector(
                                         onTap: () {
-                                          setEditState(() => editSalesman = null);
+                                          setEditState(
+                                              () => editSalesman = null);
                                         },
                                         child: Container(
                                           padding: const EdgeInsets.all(4),
@@ -616,7 +698,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                         ),
                                       )
                                     else
-                                      const Icon(Icons.keyboard_arrow_down_rounded,
+                                      const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
                                           color: Colors.grey),
                                   ],
                                 ),
@@ -636,25 +719,34 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                   ),
                                 ),
                                 onPressed: () async {
-                                  if (!editFormKey.currentState!.validate()) return;
-                                  if (!editIsConverted && editReasonController.text.trim().isEmpty) {
+                                  if (!editFormKey.currentState!.validate())
+                                    return;
+                                  if (!editIsConverted &&
+                                      editReasonController.text
+                                          .trim()
+                                          .isEmpty) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Please enter a reason why the visitor was not converted.'),
+                                        content: Text(
+                                            'Please enter a reason why the visitor was not converted.'),
                                         backgroundColor: Colors.redAccent,
                                       ),
                                     );
                                     return;
                                   }
 
-                                  UtilFunctions.loader(ColorConstant.APP_MAIN_COLOR);
-                                  final response = await VisitorService.updateVisitor(
+                                  UtilFunctions.loader(
+                                      ColorConstant.APP_MAIN_COLOR);
+                                  final response =
+                                      await VisitorService.updateVisitor(
                                     id: visitor.id,
                                     receptionistId: AppUser.sharedInstance.id,
                                     visitorName: editNameController.text.trim(),
                                     contact: editContactController.text.trim(),
                                     isConverted: editIsConverted,
-                                    reason: editIsConverted ? null : editReasonController.text.trim(),
+                                    reason: editIsConverted
+                                        ? null
+                                        : editReasonController.text.trim(),
                                     salesmanId: editSalesman?.id,
                                   );
                                   UtilFunctions.hideLoader();
@@ -665,7 +757,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                     Navigator.pop(sheetCtx);
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Visitor updated successfully!'),
+                                        content: Text(
+                                            'Visitor updated successfully!'),
                                         backgroundColor: Colors.green,
                                       ),
                                     );
@@ -683,7 +776,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                     );
                                   }
                                 },
-                                icon: const Icon(Icons.check, color: Colors.white),
+                                icon: const Icon(Icons.check,
+                                    color: Colors.white),
                                 label: Text(
                                   'Save Changes',
                                   style: GoogleFonts.poppins(
@@ -715,7 +809,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
     if (!_isConverted && _reasonController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a reason why the visitor was not converted.'),
+          content:
+              Text('Please enter a reason why the visitor was not converted.'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -962,7 +1057,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
 
                 // 3. Converted Switch Button
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: _isConverted
                         ? Colors.green.withOpacity(0.1)
@@ -983,7 +1079,9 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                             _isConverted
                                 ? Icons.check_circle_outline
                                 : Icons.cancel_outlined,
-                            color: _isConverted ? Colors.green : Colors.orange.shade800,
+                            color: _isConverted
+                                ? Colors.green
+                                : Colors.orange.shade800,
                           ),
                           const SizedBox(width: 10),
                           Column(
@@ -1050,7 +1148,9 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     filled: true,
-                    fillColor: _isConverted ? Colors.grey.shade200 : Colors.grey.shade50,
+                    fillColor: _isConverted
+                        ? Colors.grey.shade200
+                        : Colors.grey.shade50,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1126,8 +1226,8 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                                 _selectedSalesman!.location,
                                                 style: GoogleFonts.poppins(
                                                   fontSize: 11,
-                                                  color: Colors
-                                                      .blueGrey.shade800,
+                                                  color:
+                                                      Colors.blueGrey.shade800,
                                                 ),
                                               ),
                                             ),
@@ -1392,6 +1492,65 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                     ),
                                   ],
 
+                                  if (!v.isConverted &&
+                                      v.followUps.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                          color: Colors.blue.shade50,
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Follow-ups completed',
+                                              style: GoogleFonts.poppins(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors
+                                                      .blueGrey.shade800)),
+                                          const SizedBox(height: 4),
+                                          ...v.followUps.map((followUp) {
+                                            final date =
+                                                '${followUp['follow_up_date'] ?? ''}';
+                                            final note =
+                                                '${followUp['note'] ?? ''}'
+                                                    .trim();
+                                            final by =
+                                                '${followUp['created_by_name'] ?? ''}'
+                                                    .trim();
+                                            return Padding(
+                                                padding: const EdgeInsets.only(
+                                                    top: 4),
+                                                child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Icon(
+                                                          Icons
+                                                              .check_circle_outline,
+                                                          size: 14,
+                                                          color: Colors
+                                                              .blue.shade700),
+                                                      const SizedBox(width: 6),
+                                                      Expanded(
+                                                          child: Text(
+                                                              '$date${note.isEmpty ? '' : ' · $note'}${by.isEmpty ? '' : '\nBy $by'}',
+                                                              style: GoogleFonts.poppins(
+                                                                  fontSize: 12,
+                                                                  color: Colors
+                                                                      .blueGrey
+                                                                      .shade800))),
+                                                    ]));
+                                          }),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment:
@@ -1444,6 +1603,19 @@ class _ReceptionistScreenState extends State<ReceptionistScreen> {
                                         ),
                                     ],
                                   ),
+                                  if (!v.isConverted) ...[
+                                    const SizedBox(height: 6),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () => _addVisitorFollowUp(v),
+                                        icon: const Icon(
+                                            Icons.event_note_outlined,
+                                            size: 16),
+                                        label: const Text('Log follow-up'),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

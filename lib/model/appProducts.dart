@@ -76,7 +76,7 @@ class AppProducts {
       {int page = 0, int perPage = 0, String? location}) async {
     try {
       // Build URL with query parameters for GET request
-      final Uri uri = Uri.parse('https://shyamtilesadmin.on-forge.com/index.php/apis/getProducts')
+      final Uri uri = Uri.parse(APIConstant.appProducts)
           .replace(queryParameters: {
         'locations': location ?? AppUser.sharedInstance.location,
         'category': category,
@@ -150,7 +150,7 @@ class AppProducts {
   Future<ResponseSmartAuditor> getProducts() async {
     try {
       // Build URL with query parameters for GET request
-      final Uri uri = Uri.parse('https://shyamtilesadmin.on-forge.com/index.php/apis/getProducts')
+      final Uri uri = Uri.parse(APIConstant.appProducts)
           .replace(queryParameters: {
         'locations': AppUser.sharedInstance.location
       });
@@ -205,7 +205,7 @@ class AppProducts {
   Future<ResponseSmartAuditor> getProductById(String productId) async {
     try {
       final String url =
-          "https://shyamtilesadmin.on-forge.com/index.php/api/product/$productId";
+          "${APIConstant.baseUrl}/index.php/api/product/$productId";
       print("Calling API: $url");
 
       final ResponseSmartAuditor response =
