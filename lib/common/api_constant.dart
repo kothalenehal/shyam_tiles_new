@@ -1,17 +1,17 @@
 class APIConstant {
   // Production URL:
-  // static const baseUrl = "https://shyamtilesadmin.on-forge.com";
+  static const baseUrl = "https://shyamtilesadmin.on-forge.com";
 
   // Dev URL:
   //static const baseUrl = "https://shyamtiles-admin-panel-dev.on-forge.com";
 
   // Local MAMP URL (iOS Simulator / Mac):
-   static const baseUrl = "http://127.0.0.1:8888/shyamtiles_admin_panel";
+  // static const baseUrl = "http://127.0.0.1:8888/shyamtiles_admin_panel";
 
   static const userLogin = "$baseUrl/index.php/apis/Login";
 
   static const appBanners = "$baseUrl/index.php/apis/BannerImages";
-  static const appGallery = "$baseUrl/index.php/apisR/GalleryImages";
+  static const appGallery = "$baseUrl/index.php/apis/GalleryImages";
 
   static const appContact = "$baseUrl/index.php/apis/ContactData";
   static const appProducts = "$baseUrl/index.php/apis/getProducts";

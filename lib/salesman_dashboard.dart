@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'common/api_constant.dart';
 import 'common/request.dart';
@@ -81,33 +82,79 @@ class _SalesmanDashboardScreenState extends State<SalesmanDashboardScreen> {
     final leads = dashboard?['leads'] is Map
         ? Map<String, dynamic>.from(dashboard!['leads'])
         : <String, dynamic>{};
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'Good morning'
+        : (hour < 17 ? 'Good afternoon' : 'Good evening');
+
     return Scaffold(
       backgroundColor: const Color(0xfff5f7fb),
       appBar: AppBar(
-        title: Text('My Dashboard',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xff16233b),
+        toolbarHeight: 0,
         elevation: 0,
+        backgroundColor: const Color(0xfff5f7fb),
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
       ),
       body: RefreshIndicator(
         onRefresh: loadDashboard,
         child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 28),
             children: [
-              Text('Good morning, $name',
-                  style: GoogleFonts.poppins(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xff16233b))),
-              const SizedBox(height: 4),
-              Text(
-                  AppUser.sharedInstance.location.isEmpty
-                      ? 'Your sales performance'
-                      : 'Your sales performance · ${AppUser.sharedInstance.location}',
-                  style: const TextStyle(color: Color(0xff68758b))),
-              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('$greeting, $name',
+                            style: GoogleFonts.poppins(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xff16233b))),
+                        const SizedBox(height: 4),
+                        Text(
+                            AppUser.sharedInstance.location.isEmpty
+                                ? 'Your sales performance'
+                                : 'Your sales performance · ${AppUser.sharedInstance.location}',
+                            style: const TextStyle(
+                                color: Color(0xff68758b),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xff16233b).withOpacity(0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'S',
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                          color: const Color(0xff1769aa),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               InkWell(
                 onTap: () => _openAddContactSheet(context),
                 borderRadius: BorderRadius.circular(14),
