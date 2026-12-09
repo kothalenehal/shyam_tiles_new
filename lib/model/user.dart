@@ -8,6 +8,9 @@ import '../common/app_constant.dart';
 
 class AppUser {
   static final sharedInstance = AppUser();
+  static const int ownerUserType = 4;
+  static const int salesManagerUserType = 5;
+  static const int showroomManagerUserType = 6;
   //id: 1, name: Bhopal, email: bhopal@gmail.com, password: 1234,
   // vendor_location: Shiroli, contact: 123456789, status: 0,
   // created_at: 2022-09-10 09:45:04, updated_at: 2022-09-23 14:46:45
@@ -79,6 +82,28 @@ class AppUser {
       final String url = APIConstant.userLogin;
 
       final Map<String, dynamic> body = {
+        "contact": contact,
+        "password": password,
+      };
+      return await Request.sharedInstance.postRequest(body, url);
+    } catch (e) {
+      print(e);
+      return ResponseSmartAuditor();
+    }
+  }
+
+  Future<ResponseSmartAuditor> registerUser({
+    required String firstName,
+    required String lastName,
+    required String contact,
+    required String password,
+  }) async {
+    try {
+      final String url = APIConstant.registerUser;
+
+      final Map<String, dynamic> body = {
+        "name": firstName,
+        "lastname": lastName,
         "contact": contact,
         "password": password,
       };

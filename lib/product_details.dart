@@ -9,6 +9,7 @@ import 'package:shyam_tiles/model/appProducts.dart';
 import 'package:shyam_tiles/model/banner_model.dart';
 import 'package:shyam_tiles/model/user.dart';
 import 'package:shyam_tiles/common/animated_success_popup.dart';
+import 'package:shyam_tiles/common/api_constant.dart';
 
 
 class AnimatedCheckButton extends StatefulWidget {
@@ -413,7 +414,7 @@ class _ProductDetailsState extends State<ProductDetails> {
     var request = http.Request(
         'POST',
         Uri.parse(
-            'https://galactics.co.in/shyamtiles_updated/api/check-quantity-availability'));
+            '${APIConstant.baseUrl}/api/check-quantity-availability'));
     
     // If checkAllLocations is true, don't send specific location to get all locations
     String requestBody;
